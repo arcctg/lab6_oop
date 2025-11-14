@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+  fx:controller="org.arcctg.lab6_oop.object2.Object2Controller"
+  alignment="CENTER" spacing="10">
+  <padding>
+    <Insets topRightBottomLeft="20"/>
+  </padding>
+  <Label fx:id="titleLabel" text="Object2: Згенерований вектор"
+    style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
+  <TextArea fx:id="displayArea" editable="false" prefRowCount="15"
+    prefColumnCount="30"
+    style="-fx-font-family: 'Consolas','Courier New',monospace;"/>
+  <Label fx:id="statusLabel"
+    style="-fx-text-fill: green; -fx-font-size: 12px; -fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
+</VBox>
