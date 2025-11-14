@@ -43,6 +43,14 @@ public class Object2Application extends Application {
         List<Double> vector = generateVector();
         writeToClipboard(vector);
 
+        loadAndDisplayUI(stage, vector);
+        configureStagePosition(stage);
+        configureStageCloseBehavior(stage);
+
+        stage.show();
+    }
+
+    private void loadAndDisplayUI(Stage stage, List<Double> vector) {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("Object2View.fxml"));
             Parent root = loader.load();
@@ -54,12 +62,15 @@ public class Object2Application extends Application {
         } catch (Exception ex) {
             throw new RuntimeException("Не вдалося завантажити Object2View.fxml: " + ex.getMessage(), ex);
         }
+    }
 
+    private void configureStagePosition(Stage stage) {
         stage.setX(windowX);
         stage.setY(windowY);
+    }
 
+    private void configureStageCloseBehavior(Stage stage) {
         stage.setOnCloseRequest(e -> Platform.exit());
-        stage.show();
     }
     
     private List<Double> generateVector() {
@@ -75,18 +86,24 @@ public class Object2Application extends Application {
     }
     
     private void writeToClipboard(List<Double> vector) {
-        Clipboard clipboard = Clipboard.getSystemClipboard();
-        ClipboardContent content = new ClipboardContent();
+        String vectorText = formatVectorAsText(vector);
+        copyToClipboard(vectorText);
+        System.out.println("Записано в буфер обміну " + vector.size() + " чисел");
+    }
 
+    private String formatVectorAsText(List<Double> vector) {
         StringBuilder sb = new StringBuilder();
         for (Double value : vector) {
             sb.append(value).append("\n");
         }
-        
-        content.putString(sb.toString());
-        clipboard.setContent(content);
+        return sb.toString();
+    }
 
-        System.out.println("Записано в буфер обміну " + vector.size() + " чисел");
+    private void copyToClipboard(String text) {
+        Clipboard clipboard = Clipboard.getSystemClipboard();
+        ClipboardContent content = new ClipboardContent();
+        content.putString(text);
+        clipboard.setContent(content);
     }
     
     public static void main(String[] args) {

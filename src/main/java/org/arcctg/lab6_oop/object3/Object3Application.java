@@ -1,5 +1,6 @@
 package org.arcctg.lab6_oop.object3;
 
+import java.util.Optional;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
@@ -25,7 +26,7 @@ public class Object3Application extends Application {
             windowY = Double.parseDouble(args.get(1));
         }
     }
-    
+
     @Override
     public void start(Stage stage) {
         stage.setTitle("Object3 - Сортувальник");
@@ -33,66 +34,88 @@ public class Object3Application extends Application {
         List<Double> vector = readFromClipboard();
 
         try {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("Object3View.fxml"));
-            Parent root = loader.load();
-            Object3Controller controller = loader.getController();
-
-            if (vector.isEmpty()) {
-                controller.showError("Помилка: Буфер обміну порожній або не містить правильних даних!");
-                Scene scene = new Scene(root, 500, 200);
-                stage.setScene(scene);
-            } else {
-                List<Double> sortedVector = new ArrayList<>(vector);
-                Collections.sort(sortedVector);
-                controller.showSorted(sortedVector);
-                Scene scene = new Scene(root, 700, 400);
-                stage.setScene(scene);
-            }
+            Scene scene = createScene(vector);
+            stage.setScene(scene);
         } catch (Exception ex) {
             throw new RuntimeException("Не вдалося завантажити Object3View.fxml: " + ex.getMessage(), ex);
         }
 
+        configureStage(stage);
+        stage.show();
+    }
+
+    private Scene createScene(List<Double> vector) throws Exception {
+        FXMLLoader loader = new FXMLLoader(getClass().getResource("Object3View.fxml"));
+        Parent root = loader.load();
+        Object3Controller controller = loader.getController();
+
+        if (vector.isEmpty()) {
+            controller.showError("Помилка: Буфер обміну порожній або не містить правильних даних!");
+            return new Scene(root, 500, 200);
+        } else {
+            List<Double> sortedVector = sortVector(vector);
+            controller.showSorted(sortedVector);
+            return new Scene(root, 700, 400);
+        }
+    }
+
+    private List<Double> sortVector(List<Double> vector) {
+        List<Double> sortedVector = new ArrayList<>(vector);
+        Collections.sort(sortedVector);
+        return sortedVector;
+    }
+
+    private void configureStage(Stage stage) {
         stage.setX(windowX);
         stage.setY(windowY);
-
         stage.setOnCloseRequest(e -> Platform.exit());
-        stage.show();
     }
     
     private List<Double> readFromClipboard() {
         List<Double> vector = new ArrayList<>();
         Clipboard clipboard = Clipboard.getSystemClipboard();
-        
+
         System.out.println("Спроба читання з буфера обміну...");
-        
+
         if (clipboard.hasString()) {
             String data = clipboard.getString();
             System.out.println("Довжина даних: " + (data != null ? data.length() : 0));
-            
+
             if (data != null && !data.trim().isEmpty()) {
-                // Парсинг рядків: кожне число з нового рядка
-                String[] lines = data.split("\n");
-                System.out.println("Кількість рядків: " + lines.length);
-                
-                for (String line : lines) {
-                    line = line.trim();
-                    if (!line.isEmpty()) {
-                        try {
-                            double value = Double.parseDouble(line);
-                            vector.add(value);
-                        } catch (NumberFormatException e) {
-                            // Ігноруємо некоректні рядки
-                            System.err.println("Некоректне число: " + line);
-                        }
-                    }
-                }
-                System.out.println("Успішно прочитано " + vector.size() + " чисел");
+                vector = parseClipboardData(data);
             }
         } else {
             System.out.println("Буфер обміну не містить текстових даних!");
         }
-        
+
         return vector;
+    }
+
+    private List<Double> parseClipboardData(String data) {
+        List<Double> vector = new ArrayList<>();
+        String[] lines = data.split("\n");
+        System.out.println("Кількість рядків: " + lines.length);
+
+        for (String line : lines) {
+            parseLineToDouble(line).ifPresent(vector::add);
+        }
+
+        System.out.println("Успішно прочитано " + vector.size() + " чисел");
+        return vector;
+    }
+
+    private Optional<Double> parseLineToDouble(String line) {
+        line = line.trim();
+        if (line.isEmpty()) {
+            return Optional.empty();
+        }
+
+        try {
+            return Optional.of(Double.parseDouble(line));
+        } catch (NumberFormatException e) {
+            System.err.println("Некоректне число: " + line);
+            return Optional.empty();
+        }
     }
     
     public static void main(String[] args) {

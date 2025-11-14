@@ -1,5 +1,6 @@
 package org.arcctg.lab6_oop.lab6;
 
+import java.nio.charset.StandardCharsets;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -60,10 +61,13 @@ public class Lab6Controller {
             return Optional.empty();
         }
 
-        InputParameters params = result.get();
+        logReceivedParams(result.get());
+        return result;
+    }
+
+    private void logReceivedParams(InputParameters params) {
         logArea.appendText(String.format("Отримано параметри: n=%s, Min=%s, Max=%s%n",
             params.n(), params.min(), params.max()));
-        return result;
     }
 
     private Process launchObject2(InputParameters params) throws IOException {
@@ -74,9 +78,13 @@ public class Lab6Controller {
             return null;
         }
 
+        registerAndMonitorProcess(processObject2);
+        return processObject2;
+    }
+
+    private void registerAndMonitorProcess(Process processObject2) {
         processesObject2.add(processObject2);
         startProcessOutputReader(processObject2, "Object2");
-        return processObject2;
     }
 
     private void scheduleObject3Launch(Process processObject2) {
@@ -113,19 +121,32 @@ public class Lab6Controller {
     private void launchObject3OnUiThread() {
         Platform.runLater(() -> {
             try {
-                logArea.appendText("Запуск Object3...\n");
-                Process processObject3 = startObject3();
-                if (processObject3 != null) {
-                    processesObject3.add(processObject3);
-                    startProcessOutputReader(processObject3, "Object3");
-                    logArea.appendText("Object3 запущено.\n");
-                } else {
-                    logArea.appendText("Помилка запуску Object3!\n");
-                }
+                executeObject3Launch();
             } catch (IOException e) {
-                logArea.appendText("Помилка запуску Object3: " + e.getMessage() + "\n");
+                logObject3LaunchError(e);
             }
         });
+    }
+
+    private void executeObject3Launch() throws IOException {
+        logArea.appendText("Запуск Object3...\n");
+        Process processObject3 = startObject3();
+
+        if (processObject3 != null) {
+            registerAndMonitorObject3(processObject3);
+        } else {
+            logArea.appendText("Помилка запуску Object3!\n");
+        }
+    }
+
+    private void registerAndMonitorObject3(Process processObject3) {
+        processesObject3.add(processObject3);
+        startProcessOutputReader(processObject3, "Object3");
+        logArea.appendText("Object3 запущено.\n");
+    }
+
+    private void logObject3LaunchError(IOException e) {
+        logArea.appendText("Помилка запуску Object3: " + e.getMessage() + "\n");
     }
 
     private void handleObject2Failure(Process processObject2) {
@@ -137,28 +158,7 @@ public class Lab6Controller {
 
     private Optional<InputParameters> showInputDialog() {
         try {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("InputDialog.fxml"));
-            javafx.scene.Parent content = loader.load();
-            InputDialogController controller = loader.getController();
-
-            Dialog<InputParameters> dialog = new Dialog<>();
-            dialog.setTitle("Введення параметрів");
-            dialog.setHeaderText("Введіть параметри для генерації вектору");
-            dialog.getDialogPane().setContent(content);
-            dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-
-            dialog.setResultConverter(buttonType -> {
-                if (buttonType == ButtonType.OK) {
-                    try {
-                        return controller.buildResult();
-                    } catch (IllegalArgumentException ex) {
-                        showError(ex.getMessage());
-                        return null;
-                    }
-                }
-                return null;
-            });
-
+            Dialog<InputParameters> dialog = createInputDialog();
             return dialog.showAndWait();
         } catch (IOException e) {
             showError("Не вдалося відкрити діалог: " + e.getMessage());
@@ -166,48 +166,95 @@ public class Lab6Controller {
         }
     }
 
+    private Dialog<InputParameters> createInputDialog() throws IOException {
+        FXMLLoader loader = new FXMLLoader(getClass().getResource("InputDialog.fxml"));
+        javafx.scene.Parent content = loader.load();
+        InputDialogController controller = loader.getController();
+
+        Dialog<InputParameters> dialog = new Dialog<>();
+        dialog.setTitle("Введення параметрів");
+        dialog.setHeaderText("Введіть параметри для генерації вектору");
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+
+        dialog.setResultConverter(buttonType -> handleDialogResult(buttonType, controller));
+        return dialog;
+    }
+
+    private InputParameters handleDialogResult(ButtonType buttonType, InputDialogController controller) {
+        if (buttonType == ButtonType.OK) {
+            try {
+                return controller.buildResult();
+            } catch (IllegalArgumentException ex) {
+                showError(ex.getMessage());
+                return null;
+            }
+        }
+        return null;
+    }
+
     private Process startObject2(String n, String min, String max) throws IOException {
-        String currentDir = System.getProperty("user.dir");
-        Path object2JarPath = Paths.get(currentDir, "target", "object2.jar");
-
-        double xPos = primaryStage.getX() + primaryStage.getWidth() + 20;
-        double yPos = primaryStage.getY();
-
-        if (!Files.exists(object2JarPath)) {
-            logArea.appendText("Помилка: object2.jar не знайдено!\n");
+        Path object2JarPath = getObject2JarPath();
+        if (!validateJarExists(object2JarPath, "object2.jar")) {
             return null;
         }
 
-        List<String> command = prepCommands(object2JarPath, n, min, max, String.valueOf(xPos),
-            String.valueOf(yPos));
+        double[] position = calculateObject2Position();
+        List<String> command = prepCommands(object2JarPath, n, min, max,
+            String.valueOf(position[0]), String.valueOf(position[1]));
 
-        ProcessBuilder pb = new ProcessBuilder(command);
-        pb.directory(new File(currentDir));
-        pb.redirectErrorStream(true);
-        logArea.appendText("Запуск Object2 з JAR (спрощений)...\n");
-
-        return pb.start();
+        return launchProcess(command, "Object2");
     }
 
     private Process startObject3() throws IOException {
-        String currentDir = System.getProperty("user.dir");
-        Path object3JarPath = Paths.get(currentDir, "target", "object3.jar");
-
-        double xPos = primaryStage.getX();
-        double yPos = primaryStage.getY() + primaryStage.getHeight() + 20;
-
-        if (!Files.exists(object3JarPath)) {
-            logArea.appendText("Помилка: object3.jar не знайдено!\n");
+        Path object3JarPath = getObject3JarPath();
+        if (!validateJarExists(object3JarPath, "object3.jar")) {
             return null;
         }
 
-        List<String> command = prepCommands(object3JarPath, String.valueOf(xPos), String.valueOf(yPos));
+        double[] position = calculateObject3Position();
+        List<String> command = prepCommands(object3JarPath,
+            String.valueOf(position[0]), String.valueOf(position[1]));
 
+        return launchProcess(command, "Object3");
+    }
+
+    private Path getObject2JarPath() {
+        String currentDir = System.getProperty("user.dir");
+        return Paths.get(currentDir, "target", "object2.jar");
+    }
+
+    private Path getObject3JarPath() {
+        String currentDir = System.getProperty("user.dir");
+        return Paths.get(currentDir, "target", "object3.jar");
+    }
+
+    private boolean validateJarExists(Path jarPath, String jarName) {
+        if (!Files.exists(jarPath)) {
+            logArea.appendText("Помилка: " + jarName + " не знайдено!\n");
+            return false;
+        }
+        return true;
+    }
+
+    private double[] calculateObject2Position() {
+        double xPos = primaryStage.getX() + primaryStage.getWidth() + 20;
+        double yPos = primaryStage.getY();
+        return new double[]{xPos, yPos};
+    }
+
+    private double[] calculateObject3Position() {
+        double xPos = primaryStage.getX();
+        double yPos = primaryStage.getY() + primaryStage.getHeight() + 20;
+        return new double[]{xPos, yPos};
+    }
+
+    private Process launchProcess(List<String> command, String processName) throws IOException {
+        String currentDir = System.getProperty("user.dir");
         ProcessBuilder pb = new ProcessBuilder(command);
         pb.directory(new File(currentDir));
         pb.redirectErrorStream(true);
-        logArea.appendText("Запуск Object3 з JAR (спрощений)...\n");
-
+        logArea.appendText("Запуск " + processName + " з JAR (спрощений)...\n");
         return pb.start();
     }
 
@@ -227,21 +274,35 @@ public class Lab6Controller {
     }
 
     private void startProcessOutputReader(Process process, String processName) {
-        Thread readerThread = new Thread(() -> {
-            try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(process.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    final String logLine = line;
-                    Platform.runLater(() -> logArea.appendText("[" + processName + "] " + logLine + "\n"));
-                }
-            } catch (IOException e) {
-                Platform.runLater(() ->
-                    logArea.appendText("[" + processName + "] Помилка читання виводу: " + e.getMessage() + "\n"));
-            }
-        });
+        Thread readerThread = createOutputReaderThread(process, processName);
         readerThread.setDaemon(true);
         readerThread.start();
+    }
+
+    private Thread createOutputReaderThread(Process process, String processName) {
+        return new Thread(() -> readProcessOutput(process, processName));
+    }
+
+    private void readProcessOutput(Process process, String processName) {
+        try (BufferedReader reader = new BufferedReader(
+            new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+            processOutputLines(reader, processName);
+        } catch (IOException e) {
+            logOutputReadError(processName, e);
+        }
+    }
+
+    private void processOutputLines(BufferedReader reader, String processName) throws IOException {
+        String line;
+        while ((line = reader.readLine()) != null) {
+            final String logLine = line;
+            Platform.runLater(() -> logArea.appendText("[" + processName + "] " + logLine + "\n"));
+        }
+    }
+
+    private void logOutputReadError(String processName, IOException e) {
+        Platform.runLater(() ->
+            logArea.appendText("[" + processName + "] Помилка читання виводу: " + e.getMessage() + "\n"));
     }
 
     void cleanup() {
