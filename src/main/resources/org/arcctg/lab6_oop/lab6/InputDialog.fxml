@@ -10,14 +10,15 @@
   <padding>
     <Insets top="20" right="20" bottom="20" left="20"/>
   </padding>
-  <children>
-    <Label fx:id="nLabel" text="n:" style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
-    <TextField fx:id="nField" promptText="n (кількість чисел)" style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
+  <Label text="n:" style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
+  <TextField fx:id="nField" promptText="n (кількість чисел)"
+    style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
 
-    <Label fx:id="minLabel" text="Min:" style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
-    <TextField fx:id="minField" promptText="Min (мінімальне значення)" style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
+  <Label text="Min:" style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
+  <TextField fx:id="minField" promptText="Min (мінімальне значення)"
+    style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
 
-    <Label fx:id="maxLabel" text="Max:" style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
-    <TextField fx:id="maxField" promptText="Max (максимальне значення)" style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
-  </children>
+  <Label text="Max:" style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
+  <TextField fx:id="maxField" promptText="Max (максимальне значення)"
+    style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
 </VBox>

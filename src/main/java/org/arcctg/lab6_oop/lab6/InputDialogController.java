@@ -1,7 +1,6 @@
 package org.arcctg.lab6_oop.lab6;
 
 import javafx.fxml.FXML;
-import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 
 public class InputDialogController {
@@ -9,10 +8,6 @@ public class InputDialogController {
     @FXML private TextField nField;
     @FXML private TextField minField;
     @FXML private TextField maxField;
-
-    @FXML private Label nLabel;
-    @FXML private Label minLabel;
-    @FXML private Label maxLabel;
 
     InputParameters buildResult() {
         try {
