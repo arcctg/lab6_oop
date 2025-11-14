@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+  fx:controller="org.arcctg.lab6_oop.lab6.InputDialogController"
+  spacing="10">
+  <padding>
+    <Insets top="20" right="20" bottom="20" left="20"/>
+  </padding>
+  <children>
+    <Label fx:id="nLabel" text="n:" style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
+    <TextField fx:id="nField" promptText="n (кількість чисел)" style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
+
+    <Label fx:id="minLabel" text="Min:" style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
+    <TextField fx:id="minField" promptText="Min (мінімальне значення)" style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
+
+    <Label fx:id="maxLabel" text="Max:" style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
+    <TextField fx:id="maxField" promptText="Max (максимальне значення)" style="-fx-font-family: 'Segoe UI','Arial',sans-serif;"/>
+  </children>
+</VBox>
