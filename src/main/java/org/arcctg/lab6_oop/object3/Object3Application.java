@@ -60,7 +60,7 @@ public class Object3Application extends Application {
         stage.show();
     }
 
-    private Scene createScene(List<Double> vector) throws Exception {
+    private Scene createScene(List<Double> vector) throws IOException {
         FXMLLoader loader = new FXMLLoader(getClass().getResource("Object3View.fxml"));
         Parent root = loader.load();
         controller = loader.getController();
@@ -76,34 +76,47 @@ public class Object3Application extends Application {
     }
     
     private void startSocketServer() {
-        Thread serverThread = new Thread(() -> {
-            try {
-                serverSocket = new ServerSocket(SOCKET_PORT);
-                System.out.println("Socket-сервер запущено на порту " + SOCKET_PORT);
-
-                while (true) {
-                    try (Socket clientSocket = serverSocket.accept();
-                         BufferedReader in = new BufferedReader(
-                             new InputStreamReader(clientSocket.getInputStream()))) {
-
-                        String command = in.readLine();
-                        System.out.println("отримано команду: " + command);
-
-                        if ("refresh".equals(command)) {
-                            Platform.runLater(this::refreshData);
-                        }
-                    } catch (IOException e) {
-                        if (!serverSocket.isClosed()) {
-                            System.err.println("помилка обробки з'єднання: " + e.getMessage());
-                        }
-                    }
-                }
-            } catch (IOException e) {
-                System.err.println("помилка запуску сервера: " + e.getMessage());
-            }
-        });
+        Thread serverThread = new Thread(this::runSocketServer);
         serverThread.setDaemon(true);
         serverThread.start();
+    }
+
+    private void runSocketServer() {
+        try {
+            serverSocket = new ServerSocket(SOCKET_PORT);
+            System.out.println("Socket-сервер запущено на порту " + SOCKET_PORT);
+            acceptClientConnections();
+        } catch (IOException e) {
+            System.err.println("помилка запуску сервера: " + e.getMessage());
+        }
+    }
+
+    private void acceptClientConnections() {
+        while (true) {
+            try (Socket clientSocket = serverSocket.accept();
+                 BufferedReader in = new BufferedReader(
+                     new InputStreamReader(clientSocket.getInputStream()))) {
+
+                handleClientRequest(in);
+            } catch (IOException e) {
+                handleConnectionError(e);
+            }
+        }
+    }
+
+    private void handleClientRequest(BufferedReader in) throws IOException {
+        String command = in.readLine();
+        System.out.println("отримано команду: " + command);
+
+        if ("refresh".equals(command)) {
+            Platform.runLater(this::refreshData);
+        }
+    }
+
+    private void handleConnectionError(IOException e) {
+        if (!serverSocket.isClosed()) {
+            System.err.println("помилка обробки з'єднання: " + e.getMessage());
+        }
     }
 
     private void refreshData() {

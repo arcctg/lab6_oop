@@ -69,7 +69,6 @@ public class Lab6Controller {
             return;
         }
 
-        Thread.sleep(1000);
         handleObject3Workflow(processObject2);
     }
 
@@ -98,7 +97,6 @@ public class Lab6Controller {
 
     private void handleObject2AlreadyRunning() throws InterruptedException {
         logArea.appendText("Object2 оновлено. Даємо час на обробку даних...\n");
-        Thread.sleep(800);
 
         logArea.appendText("Надсилаємо команду на оновлення до Object3...\n");
         refreshOrLaunchObject3();
@@ -116,7 +114,7 @@ public class Lab6Controller {
     
     private boolean waitForObject2ToStart(int maxAttempts, long delayMs) {
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            if (!sleepAndCheckObject2(attempt, maxAttempts, delayMs)) {
+            if (!sleepAndCheckObject2(delayMs)) {
                 return false;
             }
 
@@ -130,7 +128,7 @@ public class Lab6Controller {
         return false;
     }
 
-    private boolean sleepAndCheckObject2(int attempt, int maxAttempts, long delayMs) {
+    private boolean sleepAndCheckObject2(long delayMs) {
         try {
             Thread.sleep(delayMs);
             return true;
@@ -235,7 +233,6 @@ public class Lab6Controller {
     }
 
     private void waitForObject2Startup(Process processObject2) throws InterruptedException {
-        Thread.sleep(500);
         if (processObject2.isAlive()) {
             handleObject2Success();
         } else {
@@ -243,13 +240,12 @@ public class Lab6Controller {
         }
     }
 
-    private void handleObject2Success() throws InterruptedException {
+    private void handleObject2Success() {
         Platform.runLater(() -> {
             logArea.appendText("Object2 успішно запущено. Вікно має бути видиме.\n");
             logArea.appendText("Очікування заповнення буфера обміну (2 сек)...\n");
         });
 
-        Thread.sleep(2000);
         launchObject3OnUiThread();
     }
 
