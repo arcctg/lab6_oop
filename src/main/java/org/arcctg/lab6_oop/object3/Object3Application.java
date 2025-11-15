@@ -1,12 +1,17 @@
 package org.arcctg.lab6_oop.object3;
 
+import java.awt.Toolkit;
+import java.awt.datatransfer.Clipboard;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.datatransfer.Transferable;
+import java.awt.datatransfer.UnsupportedFlavorException;
+import java.io.IOException;
 import java.util.Optional;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.input.Clipboard;
 import javafx.stage.Stage;
 
 import java.util.ArrayList;
@@ -73,16 +78,23 @@ public class Object3Application extends Application {
     
     private List<Double> readFromClipboard() {
         List<Double> vector = new ArrayList<>();
-        Clipboard clipboard = Clipboard.getSystemClipboard();
+        Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
 
         System.out.println("Спроба читання з буфера обміну...");
 
-        if (clipboard.hasString()) {
-            String data = clipboard.getString();
-            System.out.println("Довжина даних: " + (data != null ? data.length() : 0));
+        if (clipboard.isDataFlavorAvailable(DataFlavor.stringFlavor)) {
+            try {
+                Transferable transferable = clipboard.getContents(null);
 
-            if (data != null && !data.trim().isEmpty()) {
-                vector = parseClipboardData(data);
+                String data = (String) transferable.getTransferData(DataFlavor.stringFlavor);
+                System.out.println("Довжина даних: " + data.length());
+
+                if (!data.trim().isEmpty()) {
+                    vector = parseClipboardData(data);
+                }
+
+            } catch (UnsupportedFlavorException | IOException e) {
+                e.printStackTrace();
             }
         } else {
             System.out.println("Буфер обміну не містить текстових даних!");
