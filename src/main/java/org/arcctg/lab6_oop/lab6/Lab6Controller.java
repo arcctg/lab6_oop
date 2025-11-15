@@ -58,18 +58,31 @@ public class Lab6Controller {
                 return;
             }
 
-            Thread.sleep(200);
+            logArea.appendText("Очікування запуску Object2...\n");
+            boolean object2Started = waitForObject2ToStart(10, 500);
+            
+            if (!object2Started) {
+                logArea.appendText("Помилка: Object2 не запустився вчасно.\n");
+                return;
+            }
+            
+            logArea.appendText("Object2 успішно запущено.\n");
+
+            Thread.sleep(1000);
+
             boolean object3Running = sendRefreshToObject3();
             if (!object3Running) {
                 logArea.appendText("Object3 не знайдено. Запускаємо новий процес...\n");
                 scheduleObject3Launch(processObject2);
-                logArea.appendText("Очікування запуску Object2...\n");
             } else {
                 logArea.appendText("Object3 оновлено.\n");
             }
         } else {
-            logArea.appendText("Object2 оновлено. Надсилаємо команду на оновлення до Object3...\n");
+            logArea.appendText("Object2 оновлено. Даємо час на обробку даних...\n");
 
+            Thread.sleep(800);
+            
+            logArea.appendText("Надсилаємо команду на оновлення до Object3...\n");
             boolean object3Running = sendRefreshToObject3();
             if (!object3Running) {
                 logArea.appendText("Object3 не знайдено. Запускаємо новий процес...\n");
@@ -77,6 +90,34 @@ public class Lab6Controller {
             } else {
                 logArea.appendText("Object3 оновлено.\n");
             }
+        }
+    }
+    
+    private boolean waitForObject2ToStart(int maxAttempts, long delayMs) {
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                Thread.sleep(delayMs);
+
+                if (isObject2Running()) {
+                    logArea.appendText("Object2 готовий до роботи (спроба #" + attempt + ")\n");
+                    return true;
+                } else {
+                    logArea.appendText("Object2 ще не готовий (спроба #" + attempt + "/" + maxAttempts + ")\n");
+                }
+                
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return false;
+    }
+    
+    private boolean isObject2Running() {
+        try (Socket socket = new Socket(LOCALHOST, OBJECT2_PORT)) {
+            return true;
+        } catch (IOException e) {
+            return false;
         }
     }
 

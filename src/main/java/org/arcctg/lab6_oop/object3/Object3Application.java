@@ -108,24 +108,52 @@ public class Object3Application extends Application {
 
     private void refreshData() {
         System.out.println("Object3: оновлення даних з буфера обміну...");
-        try {
-            Thread.sleep(500);
-        } catch (InterruptedException e) {
-            System.out.println("Object3: затримка оновлення перервана" );
-        }
-        List<Double> vector = readFromClipboard();
+
+        List<Double> vector = readFromClipboardWithRetry(5, 300);
         
         if (!vector.isEmpty()) {
             List<Double> sortedVector = sortVector(vector);
             if (controller != null) {
                 controller.showSorted(sortedVector);
             }
-            System.out.println("Object3: дані оновлено");
+            System.out.println("Object3: дані успішно оновлено (" + vector.size() + " елементів)");
         } else {
             if (controller != null) {
                 controller.showError("Не вдалося прочитати дані з буфера обміну");
             }
+            System.err.println("Object3: не вдалося прочитати дані з буфера обміну");
         }
+    }
+    
+    private List<Double> readFromClipboardWithRetry(int maxAttempts, long delayMs) {
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                if (attempt > 1) {
+                    long waitTime = delayMs * attempt;
+                    System.out.println("Object3: пауза " + waitTime + "ms перед спробою #" + attempt);
+                    Thread.sleep(waitTime);
+                }
+                
+                System.out.println("Object3: спроба читання з буфера #" + attempt + "/" + maxAttempts);
+                List<Double> vector = readFromClipboard();
+                
+                if (!vector.isEmpty()) {
+                    System.out.println("Object3: успішно прочитано " + vector.size() + " елементів з буфера");
+                    return vector;
+                } else {
+                    System.out.println("Object3: буфер порожній або недоступний");
+                }
+                
+            } catch (Exception e) {
+                System.err.println("Object3: помилка при спробі #" + attempt + ": " + e.getMessage());
+                if (attempt == maxAttempts) {
+                    e.printStackTrace();
+                }
+            }
+        }
+        
+        System.err.println("Object3: не вдалося прочитати дані після " + maxAttempts + " спроб");
+        return new ArrayList<>();
     }
 
     private List<Double> sortVector(List<Double> vector) {
