@@ -5,7 +5,11 @@ import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.util.Optional;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -20,8 +24,12 @@ import java.util.List;
 
 public class Object3Application extends Application {
     
+    private static final int SOCKET_PORT = 5002;
+    
     private double windowX = 800;
     private double windowY = 50;
+    private Object3Controller controller;
+    private ServerSocket serverSocket;
     
     @Override
     public void init() {
@@ -46,13 +54,16 @@ public class Object3Application extends Application {
         }
 
         configureStage(stage);
+
+        startSocketServer();
+        
         stage.show();
     }
 
     private Scene createScene(List<Double> vector) throws Exception {
         FXMLLoader loader = new FXMLLoader(getClass().getResource("Object3View.fxml"));
         Parent root = loader.load();
-        Object3Controller controller = loader.getController();
+        controller = loader.getController();
 
         if (vector.isEmpty()) {
             controller.showError("Помилка: Буфер обміну порожній або не містить правильних даних!");
@@ -61,6 +72,59 @@ public class Object3Application extends Application {
             List<Double> sortedVector = sortVector(vector);
             controller.showSorted(sortedVector);
             return new Scene(root, 700, 400);
+        }
+    }
+    
+    private void startSocketServer() {
+        Thread serverThread = new Thread(() -> {
+            try {
+                serverSocket = new ServerSocket(SOCKET_PORT);
+                System.out.println("Object3: Socket-сервер запущено на порту " + SOCKET_PORT);
+                
+                while (true) {
+                    try (Socket clientSocket = serverSocket.accept();
+                         BufferedReader in = new BufferedReader(
+                             new InputStreamReader(clientSocket.getInputStream()))) {
+                        
+                        String command = in.readLine();
+                        System.out.println("Object3: отримано команду: " + command);
+                        
+                        if ("refresh".equals(command)) {
+                            Platform.runLater(this::refreshData);
+                        }
+                    } catch (IOException e) {
+                        if (!serverSocket.isClosed()) {
+                            System.err.println("Object3: помилка обробки з'єднання: " + e.getMessage());
+                        }
+                    }
+                }
+            } catch (IOException e) {
+                System.err.println("Object3: помилка запуску сервера: " + e.getMessage());
+            }
+        });
+        serverThread.setDaemon(true);
+        serverThread.start();
+    }
+
+    private void refreshData() {
+        System.out.println("Object3: оновлення даних з буфера обміну...");
+        try {
+            Thread.sleep(500);
+        } catch (InterruptedException e) {
+            System.out.println("Object3: затримка оновлення перервана" );
+        }
+        List<Double> vector = readFromClipboard();
+        
+        if (!vector.isEmpty()) {
+            List<Double> sortedVector = sortVector(vector);
+            if (controller != null) {
+                controller.showSorted(sortedVector);
+            }
+            System.out.println("Object3: дані оновлено");
+        } else {
+            if (controller != null) {
+                controller.showError("Не вдалося прочитати дані з буфера обміну");
+            }
         }
     }
 
@@ -73,7 +137,16 @@ public class Object3Application extends Application {
     private void configureStage(Stage stage) {
         stage.setX(windowX);
         stage.setY(windowY);
-        stage.setOnCloseRequest(e -> Platform.exit());
+        stage.setOnCloseRequest(e -> {
+            try {
+                if (serverSocket != null && !serverSocket.isClosed()) {
+                    serverSocket.close();
+                }
+            } catch (IOException ex) {
+                System.err.println("Помилка закриття сервера: " + ex.getMessage());
+            }
+            Platform.exit();
+        });
     }
     
     private List<Double> readFromClipboard() {

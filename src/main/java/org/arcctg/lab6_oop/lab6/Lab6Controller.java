@@ -1,5 +1,8 @@
 package org.arcctg.lab6_oop.lab6;
 
+import java.io.PrintWriter;
+import java.net.ConnectException;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -12,6 +15,10 @@ import java.nio.file.*;
 import java.util.*;
 
 public class Lab6Controller {
+
+    private static final int OBJECT2_PORT = 5001;
+    private static final int OBJECT3_PORT = 5002;
+    private static final String LOCALHOST = "localhost";
 
     private final List<Process> processesObject2 = new ArrayList<>();
     private final List<Process> processesObject3 = new ArrayList<>();
@@ -33,25 +40,77 @@ public class Lab6Controller {
         }
     }
 
-    private void executeWorkflow() throws IOException {
+    private void executeWorkflow() throws IOException, InterruptedException {
         logArea.clear();
         logArea.appendText("Початок виконання...\n");
-
-        cleanup();
-        logArea.appendText("Попередні процеси закриті.\n");
 
         Optional<InputParameters> params = getInputParameters();
         if (params.isEmpty()) {
             return;
         }
 
-        Process processObject2 = launchObject2(params.get());
-        if (processObject2 == null) {
-            return;
-        }
+        boolean object2Running = sendDataToObject2(params.get());
 
-        scheduleObject3Launch(processObject2);
-        logArea.appendText("Очікування запуску Object2...\n");
+        if (!object2Running) {
+            logArea.appendText("Object2 не знайдено. Запускаємо новий процес...\n");
+            Process processObject2 = launchObject2(params.get());
+            if (processObject2 == null) {
+                return;
+            }
+
+            Thread.sleep(200);
+            boolean object3Running = sendRefreshToObject3();
+            if (!object3Running) {
+                logArea.appendText("Object3 не знайдено. Запускаємо новий процес...\n");
+                scheduleObject3Launch(processObject2);
+                logArea.appendText("Очікування запуску Object2...\n");
+            } else {
+                logArea.appendText("Object3 оновлено.\n");
+            }
+        } else {
+            logArea.appendText("Object2 оновлено. Надсилаємо команду на оновлення до Object3...\n");
+
+            boolean object3Running = sendRefreshToObject3();
+            if (!object3Running) {
+                logArea.appendText("Object3 не знайдено. Запускаємо новий процес...\n");
+                launchObject3OnUiThread();
+            } else {
+                logArea.appendText("Object3 оновлено.\n");
+            }
+        }
+    }
+
+    private boolean sendDataToObject2(InputParameters params) {
+        try (Socket socket = new Socket(LOCALHOST, OBJECT2_PORT);
+             PrintWriter out = new PrintWriter(socket.getOutputStream(), true)) {
+
+            String data = params.toDataString();
+            out.println(data);
+            logArea.appendText("Дані надіслано до Object2: " + data + "\n");
+            return true;
+        } catch (ConnectException e) {
+            logArea.appendText("Object2 не запущений (не вдалося з'єднатися на порту " + OBJECT2_PORT + ")\n");
+            return false;
+        } catch (IOException e) {
+            logArea.appendText("Помилка з'єднання з Object2: " + e.getMessage() + "\n");
+            return false;
+        }
+    }
+
+    private boolean sendRefreshToObject3() {
+        try (Socket socket = new Socket(LOCALHOST, OBJECT3_PORT);
+             PrintWriter out = new PrintWriter(socket.getOutputStream(), true)) {
+
+            out.println("refresh");
+            logArea.appendText("Команду 'refresh' надіслано до Object3\n");
+            return true;
+        } catch (ConnectException e) {
+            logArea.appendText("Object3 не запущений (не вдалося з'єднатися на порту " + OBJECT3_PORT + ")\n");
+            return false;
+        } catch (IOException e) {
+            logArea.appendText("Помилка з'єднання з Object3: " + e.getMessage() + "\n");
+            return false;
+        }
     }
 
     private Optional<InputParameters> getInputParameters() {
