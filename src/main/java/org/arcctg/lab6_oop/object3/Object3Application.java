@@ -79,27 +79,27 @@ public class Object3Application extends Application {
         Thread serverThread = new Thread(() -> {
             try {
                 serverSocket = new ServerSocket(SOCKET_PORT);
-                System.out.println("Object3: Socket-сервер запущено на порту " + SOCKET_PORT);
-                
+                System.out.println("Socket-сервер запущено на порту " + SOCKET_PORT);
+
                 while (true) {
                     try (Socket clientSocket = serverSocket.accept();
                          BufferedReader in = new BufferedReader(
                              new InputStreamReader(clientSocket.getInputStream()))) {
-                        
+
                         String command = in.readLine();
-                        System.out.println("Object3: отримано команду: " + command);
-                        
+                        System.out.println("отримано команду: " + command);
+
                         if ("refresh".equals(command)) {
                             Platform.runLater(this::refreshData);
                         }
                     } catch (IOException e) {
                         if (!serverSocket.isClosed()) {
-                            System.err.println("Object3: помилка обробки з'єднання: " + e.getMessage());
+                            System.err.println("помилка обробки з'єднання: " + e.getMessage());
                         }
                     }
                 }
             } catch (IOException e) {
-                System.err.println("Object3: помилка запуску сервера: " + e.getMessage());
+                System.err.println("помилка запуску сервера: " + e.getMessage());
             }
         });
         serverThread.setDaemon(true);
@@ -107,7 +107,7 @@ public class Object3Application extends Application {
     }
 
     private void refreshData() {
-        System.out.println("Object3: оновлення даних з буфера обміну...");
+        System.out.println("оновлення даних з буфера обміну...");
 
         List<Double> vector = readFromClipboardWithRetry(5, 300);
         
@@ -116,44 +116,64 @@ public class Object3Application extends Application {
             if (controller != null) {
                 controller.showSorted(sortedVector);
             }
-            System.out.println("Object3: дані успішно оновлено (" + vector.size() + " елементів)");
+            System.out.println("дані успішно оновлено (" + vector.size() + " елементів)");
         } else {
             if (controller != null) {
                 controller.showError("Не вдалося прочитати дані з буфера обміну");
             }
-            System.err.println("Object3: не вдалося прочитати дані з буфера обміну");
+            System.err.println("не вдалося прочитати дані з буфера обміну");
         }
     }
     
     private List<Double> readFromClipboardWithRetry(int maxAttempts, long delayMs) {
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
-                if (attempt > 1) {
-                    long waitTime = delayMs * attempt;
-                    System.out.println("Object3: пауза " + waitTime + "ms перед спробою #" + attempt);
-                    Thread.sleep(waitTime);
+                waitBeforeRetry(attempt, delayMs);
+
+                Optional<List<Double>> result = attemptClipboardRead(attempt, maxAttempts);
+                if (result.isPresent()) {
+                    return result.get();
                 }
-                
-                System.out.println("Object3: спроба читання з буфера #" + attempt + "/" + maxAttempts);
-                List<Double> vector = readFromClipboard();
-                
-                if (!vector.isEmpty()) {
-                    System.out.println("Object3: успішно прочитано " + vector.size() + " елементів з буфера");
-                    return vector;
-                } else {
-                    System.out.println("Object3: буфер порожній або недоступний");
-                }
-                
+
             } catch (Exception e) {
-                System.err.println("Object3: помилка при спробі #" + attempt + ": " + e.getMessage());
-                if (attempt == maxAttempts) {
-                    e.printStackTrace();
-                }
+                handleReadError(e, attempt, maxAttempts);
             }
         }
-        
-        System.err.println("Object3: не вдалося прочитати дані після " + maxAttempts + " спроб");
+
+        logFailedAttempts(maxAttempts);
         return new ArrayList<>();
+    }
+
+    private void waitBeforeRetry(int attempt, long delayMs) throws InterruptedException {
+        if (attempt > 1) {
+            long waitTime = delayMs * attempt;
+            System.out.println("пауза " + waitTime + "ms перед спробою #" + attempt);
+            Thread.sleep(waitTime);
+        }
+    }
+
+    private Optional<List<Double>> attemptClipboardRead(int attempt, int maxAttempts) {
+        System.out.println("спроба читання з буфера #" + attempt + "/" + maxAttempts);
+        List<Double> vector = readFromClipboard();
+
+        if (!vector.isEmpty()) {
+            System.out.println("успішно прочитано " + vector.size() + " елементів з буфера");
+            return Optional.of(vector);
+        } else {
+            System.out.println("буфер порожній або недоступний");
+            return Optional.empty();
+        }
+    }
+
+    private void handleReadError(Exception e, int attempt, int maxAttempts) {
+        System.err.println("помилка при спробі #" + attempt + ": " + e.getMessage());
+        if (attempt == maxAttempts) {
+            e.printStackTrace();
+        }
+    }
+
+    private void logFailedAttempts(int maxAttempts) {
+        System.err.println("не вдалося прочитати дані після " + maxAttempts + " спроб");
     }
 
     private List<Double> sortVector(List<Double> vector) {
@@ -183,25 +203,28 @@ public class Object3Application extends Application {
 
         System.out.println("Спроба читання з буфера обміну...");
 
-        if (clipboard.isDataFlavorAvailable(DataFlavor.stringFlavor)) {
-            try {
-                Transferable transferable = clipboard.getContents(null);
-
-                String data = (String) transferable.getTransferData(DataFlavor.stringFlavor);
-                System.out.println("Довжина даних: " + data.length());
-
-                if (!data.trim().isEmpty()) {
-                    vector = parseClipboardData(data);
-                }
-
-            } catch (UnsupportedFlavorException | IOException e) {
-                e.printStackTrace();
-            }
-        } else {
+        if (!clipboard.isDataFlavorAvailable(DataFlavor.stringFlavor)) {
             System.out.println("Буфер обміну не містить текстових даних!");
+            return vector;
         }
 
-        return vector;
+        return extractDataFromClipboard(clipboard);
+    }
+
+    private List<Double> extractDataFromClipboard(Clipboard clipboard) {
+        try {
+            Transferable transferable = clipboard.getContents(null);
+            String data = (String) transferable.getTransferData(DataFlavor.stringFlavor);
+            System.out.println("Довжина даних: " + data.length());
+
+            if (!data.trim().isEmpty()) {
+                return parseClipboardData(data);
+            }
+        } catch (UnsupportedFlavorException | IOException e) {
+            e.printStackTrace();
+        }
+
+        return new ArrayList<>();
     }
 
     private List<Double> parseClipboardData(String data) {

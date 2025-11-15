@@ -52,65 +52,100 @@ public class Lab6Controller {
         boolean object2Running = sendDataToObject2(params.get());
 
         if (!object2Running) {
-            logArea.appendText("Object2 не знайдено. Запускаємо новий процес...\n");
-            Process processObject2 = launchObject2(params.get());
-            if (processObject2 == null) {
-                return;
-            }
-
-            logArea.appendText("Очікування запуску Object2...\n");
-            boolean object2Started = waitForObject2ToStart(10, 500);
-            
-            if (!object2Started) {
-                logArea.appendText("Помилка: Object2 не запустився вчасно.\n");
-                return;
-            }
-            
-            logArea.appendText("Object2 успішно запущено.\n");
-
-            Thread.sleep(1000);
-
-            boolean object3Running = sendRefreshToObject3();
-            if (!object3Running) {
-                logArea.appendText("Object3 не знайдено. Запускаємо новий процес...\n");
-                scheduleObject3Launch(processObject2);
-            } else {
-                logArea.appendText("Object3 оновлено.\n");
-            }
+            handleObject2NotRunning(params.get());
         } else {
-            logArea.appendText("Object2 оновлено. Даємо час на обробку даних...\n");
+            handleObject2AlreadyRunning();
+        }
+    }
 
-            Thread.sleep(800);
-            
-            logArea.appendText("Надсилаємо команду на оновлення до Object3...\n");
-            boolean object3Running = sendRefreshToObject3();
-            if (!object3Running) {
-                logArea.appendText("Object3 не знайдено. Запускаємо новий процес...\n");
-                launchObject3OnUiThread();
-            } else {
-                logArea.appendText("Object3 оновлено.\n");
-            }
+    private void handleObject2NotRunning(InputParameters params) throws IOException, InterruptedException {
+        logArea.appendText("Object2 не знайдено. Запускаємо новий процес...\n");
+        Process processObject2 = launchObject2(params);
+        if (processObject2 == null) {
+            return;
+        }
+
+        if (!waitForObject2()) {
+            return;
+        }
+
+        Thread.sleep(1000);
+        handleObject3Workflow(processObject2);
+    }
+
+    private boolean waitForObject2() {
+        logArea.appendText("Очікування запуску Object2...\n");
+        boolean object2Started = waitForObject2ToStart(10, 500);
+
+        if (!object2Started) {
+            logArea.appendText("Помилка: Object2 не запустився вчасно.\n");
+            return false;
+        }
+
+        logArea.appendText("Object2 успішно запущено.\n");
+        return true;
+    }
+
+    private void handleObject3Workflow(Process processObject2) {
+        boolean object3Running = sendRefreshToObject3();
+        if (!object3Running) {
+            logArea.appendText("Object3 не знайдено. Запускаємо новий процес...\n");
+            scheduleObject3Launch(processObject2);
+        } else {
+            logArea.appendText("Object3 оновлено.\n");
+        }
+    }
+
+    private void handleObject2AlreadyRunning() throws InterruptedException {
+        logArea.appendText("Object2 оновлено. Даємо час на обробку даних...\n");
+        Thread.sleep(800);
+
+        logArea.appendText("Надсилаємо команду на оновлення до Object3...\n");
+        refreshOrLaunchObject3();
+    }
+
+    private void refreshOrLaunchObject3() {
+        boolean object3Running = sendRefreshToObject3();
+        if (!object3Running) {
+            logArea.appendText("Object3 не знайдено. Запускаємо новий процес...\n");
+            launchObject3OnUiThread();
+        } else {
+            logArea.appendText("Object3 оновлено.\n");
         }
     }
     
     private boolean waitForObject2ToStart(int maxAttempts, long delayMs) {
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            try {
-                Thread.sleep(delayMs);
-
-                if (isObject2Running()) {
-                    logArea.appendText("Object2 готовий до роботи (спроба #" + attempt + ")\n");
-                    return true;
-                } else {
-                    logArea.appendText("Object2 ще не готовий (спроба #" + attempt + "/" + maxAttempts + ")\n");
-                }
-                
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+            if (!sleepAndCheckObject2(attempt, maxAttempts, delayMs)) {
                 return false;
+            }
+
+            if (isObject2Running()) {
+                logObject2Ready(attempt);
+                return true;
+            } else {
+                logObject2NotReady(attempt, maxAttempts);
             }
         }
         return false;
+    }
+
+    private boolean sleepAndCheckObject2(int attempt, int maxAttempts, long delayMs) {
+        try {
+            Thread.sleep(delayMs);
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    private void logObject2Ready(int attempt) {
+        logArea.appendText("Object2 готовий до роботи (спроба #" + attempt + ")\n");
+    }
+
+    private void logObject2NotReady(int attempt, int maxAttempts) {
+        logArea.appendText("Object2 ще не готовий (спроба #" + attempt + "/" + maxAttempts + ")\n");
     }
     
     private boolean isObject2Running() {

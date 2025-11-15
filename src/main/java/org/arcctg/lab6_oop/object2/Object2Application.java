@@ -77,34 +77,44 @@ public class Object2Application extends Application {
     }
     
     private void startSocketServer() {
-        Thread serverThread = new Thread(() -> {
-            try {
-                serverSocket = new ServerSocket(SOCKET_PORT);
-                System.out.println("Object2: Socket-сервер запущено на порту " + SOCKET_PORT);
-                
-                while (true) {
-                    try (Socket clientSocket = serverSocket.accept();
-                         BufferedReader in = new BufferedReader(
-                             new InputStreamReader(clientSocket.getInputStream()))) {
-                        
-                        String data = in.readLine();
-                        System.out.println("Object2: отримано дані: " + data);
-                        
-                        if (data != null && !data.isEmpty()) {
-                            Platform.runLater(() -> processReceivedData(data));
-                        }
-                    } catch (IOException e) {
-                        if (!serverSocket.isClosed()) {
-                            System.err.println("Object2: помилка обробки з'єднання: " + e.getMessage());
-                        }
-                    }
-                }
-            } catch (IOException e) {
-                System.err.println("Object2: помилка запуску сервера: " + e.getMessage());
-            }
-        });
+        Thread serverThread = new Thread(this::runSocketServer);
         serverThread.setDaemon(true);
         serverThread.start();
+    }
+
+    private void runSocketServer() {
+        try {
+            serverSocket = new ServerSocket(SOCKET_PORT);
+            System.out.println("Socket-сервер запущено на порту " + SOCKET_PORT);
+
+            acceptClientConnections();
+        } catch (IOException e) {
+            System.err.println("помилка запуску сервера: " + e.getMessage());
+        }
+    }
+
+    private void acceptClientConnections() throws IOException {
+        while (true) {
+            try (Socket clientSocket = serverSocket.accept();
+                 BufferedReader in = new BufferedReader(
+                     new InputStreamReader(clientSocket.getInputStream()))) {
+
+                handleClientData(in);
+            } catch (IOException e) {
+                if (!serverSocket.isClosed()) {
+                    System.err.println("помилка обробки з'єднання: " + e.getMessage());
+                }
+            }
+        }
+    }
+
+    private void handleClientData(BufferedReader in) throws IOException {
+        String data = in.readLine();
+        System.out.println("отримано дані: " + data);
+
+        if (data != null && !data.isEmpty()) {
+            Platform.runLater(() -> processReceivedData(data));
+        }
     }
     
     private void processReceivedData(String data) {
@@ -122,9 +132,9 @@ public class Object2Application extends Application {
                     controller.showVector(vector, n);
                 }
                 
-                System.out.println("Object2: вектор оновлено з новими параметрами");
+                System.out.println("вектор оновлено з новими параметрами");
             } catch (NumberFormatException e) {
-                System.err.println("Object2: помилка парсингу даних: " + data);
+                System.err.println("помилка парсингу даних: " + data);
             }
         }
     }
